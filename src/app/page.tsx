@@ -185,8 +185,11 @@ export default async function HomePage() {
               {content.home_membership_text}
             </p>
             <div style={{ display: "flex", gap: 12, marginTop: 24, flexWrap: "wrap" }}>
-              <a href={`mailto:${CONTACT_EMAIL}`} className="btn btn--accent">
-                Inquire about joining →
+              <Link href="/join" className="btn btn--accent">
+                Join — $75 a year →
+              </Link>
+              <a href={`mailto:${CONTACT_EMAIL}`} className="btn btn--ghost">
+                Ask a question
               </a>
             </div>
           </div>

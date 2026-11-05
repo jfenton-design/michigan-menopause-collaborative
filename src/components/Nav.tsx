@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/leadership",    label: "Leadership" },
   { href: "/resources",     label: "Resources" },
   { href: "/submit-a-case", label: "Submit a case" },
+  { href: "/join",          label: "Join" },
 ];
 
 function isActive(href: string, pathname: string) {

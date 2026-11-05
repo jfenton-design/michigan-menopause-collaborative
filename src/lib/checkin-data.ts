@@ -6,6 +6,24 @@
 export type RsvpValue = true | false | 'maybe';
 export type CheckinStatus = 'in' | 'noshow';
 
+/** Paid-membership (dues) record. Status is the *stored* state; whether
+ *  someone is currently a member in good standing (incl. the 10-day grace
+ *  window after a missed renewal) is derived in src/lib/membership.ts. */
+export type MembershipStatus = 'pending' | 'approved' | 'active' | 'lapsed' | 'declined';
+export type Membership = {
+  status: MembershipStatus;
+  appliedAt?: string;            // ISO — when they submitted the Join form
+  approvedAt?: string;           // ISO — when Dr. Leff approved (payment link sent)
+  declinedAt?: string;
+  paidThrough?: string;          // ISO — end of the current paid year
+  lastPaymentAt?: string;
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  checkoutUrl?: string;          // most recent payment link sent to the applicant
+  checkoutSentAt?: string;
+  manual?: boolean;              // paid by check/cash, recorded by hand in admin
+};
+
 export type CheckinMember = {
   id: string;
   prefix: string;
@@ -24,6 +42,10 @@ export type CheckinMember = {
   seasons: Record<string, CheckinStatus>;
   rsvp: Record<string, RsvpValue>;
   edited: boolean;
+  /** Dues / paid membership. Absent = never applied (guest or legacy attendee). */
+  membership?: Membership;
+  /** Walk-in ($25) payments by meeting id → ISO timestamp paid. */
+  walkIns?: Record<string, string>;
   // Public Leadership page. When `leadership` is true this person is shown on
   // /leadership with the title + optional link below (managed from the admin
   // Membership panel). Absent/false = normal member, not shown as leadership.

@@ -6,10 +6,19 @@ import { appendRsvp } from "@/lib/sheets";
 import { sendNotification, sendConfirmation } from "@/lib/email";
 import { UPCOMING_MEETINGS, type Meeting } from "@/lib/data";
 import { getMeetings } from "@/lib/admin-db";
+import { getCheckinRoster } from "@/lib/checkin-db";
+import { findByEmail, isDuesMember } from "@/lib/membership";
 
 export type RsvpFormState =
   | { status: "idle" }
-  | { status: "ok"; meetingLabel: string; attending: boolean }
+  | {
+      status: "ok";
+      meetingLabel: string;
+      attending: boolean;
+      /** true = dues paid (or already paid walk-in for this meeting); false = owes $25 walk-in */
+      isMember: boolean;
+      walkInUrl: string; // /api/stripe/walk-in?… — only meaningful when !isMember
+    }
   | { status: "error"; message: string };
 
 export async function submitRsvp(
@@ -20,7 +29,7 @@ export async function submitRsvp(
 
   // Honeypot
   if (get("website")) {
-    return { status: "ok", meetingLabel: "", attending: true };
+    return { status: "ok", meetingLabel: "", attending: true, isMember: true, walkInUrl: "" };
   }
 
   const meetingId = get("meeting");
@@ -53,6 +62,16 @@ export async function submitRsvp(
   }
 
   const meetingLabel = `${meeting.quarter} — ${meeting.month} ${meeting.day}, ${meeting.year}`;
+
+  // Member in good standing, or already paid the walk-in for this meeting?
+  // Roster is best-effort here — never block an RSVP on it.
+  const roster = await getCheckinRoster().catch(() => [] as Awaited<ReturnType<typeof getCheckinRoster>>);
+  const person = findByEmail(roster, email);
+  const isMember = !!person && (isDuesMember(person) || !!person.walkIns?.[meetingId]);
+  const walkInUrl =
+    `/api/stripe/walk-in?meeting=${encodeURIComponent(meetingId)}` +
+    `&email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}` +
+    (person ? `&member=${encodeURIComponent(person.id)}` : "");
 
   const payload = {
     meetingId, meetingLabel, attendingRaw,
@@ -89,6 +108,7 @@ export async function submitRsvp(
         { label: "Email",       value: email },
         { label: "Phone",       value: phone },
         { label: "Practice",    value: practice },
+        { label: "Dues",        value: isMember ? "Member (paid)" : "Not a member — $25 walk-in" },
         { label: "Guests",      value: String(guestCount) },
         { label: "Guest names", value: guestNames },
         { label: "Notes",       value: notes },
@@ -101,5 +121,5 @@ export async function submitRsvp(
     }
   });
 
-  return { status: "ok", meetingLabel, attending };
+  return { status: "ok", meetingLabel, attending, isMember, walkInUrl };
 }
