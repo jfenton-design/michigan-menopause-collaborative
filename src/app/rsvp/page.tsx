@@ -132,10 +132,10 @@ export default async function RsvpPage({ searchParams }: { searchParams: SearchP
               }}
             >
               <strong style={{ color: "var(--ink)" }}>Open to licensed practitioners.</strong>{" "}
-              Members and invited guests welcome. No vendors, no fees — off the record.
+              Members attend free; guests are $25 per meeting, payable online or at the door. No vendors — off the record.
               Not a member yet?{" "}
-              <Link href="/" style={{ color: "var(--accent)" }}>
-                Read the mission
+              <Link href="/join" style={{ color: "var(--accent)" }}>
+                Join for $75 a year
               </Link>
               .
             </div>

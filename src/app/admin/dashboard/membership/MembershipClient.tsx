@@ -4,7 +4,8 @@ import type { Meeting } from '@/lib/data';
 import type { CheckinMember } from '@/lib/checkin-data';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { uploadCheckinPhoto } from '../meetings/checkin/actions';
-import { syncRsvpsFromSheet, persistRoster } from './actions';
+import { syncRsvpsFromSheet, persistRoster, approveApplicant, declineApplicant, resendPaymentLink, markPaidManually, revokeMembership, type DuesResult } from './actions';
+import { duesStanding, isDuesMember, standingLabel, fmtDate, daysUntilPaidThrough, type DuesStanding } from '@/lib/membership';
 import styles from './membership.module.css';
 
 /* ---------------------------------------------------------------- helpers */
@@ -92,10 +93,21 @@ const EDIT_FIELDS: Array<{ k: keyof CheckinMember; label: string; type: 'text' |
   { k: 'mscp', label: 'MSCP status', type: 'select', opts: MSCP_OPTS },
 ];
 
-/** A member is anyone who has attended at least one meeting (currently the
- *  first two events — we don't charge yet, so attendance = membership). */
+/** A member is someone whose $75 dues are paid (incl. the 10-day grace
+ *  window). Attendance alone no longer counts — see src/lib/membership.ts. */
 function isMember(m: CheckinMember): boolean {
-  return attendedCount(m) > 0;
+  return isDuesMember(m);
+}
+function standingTag(s: DuesStanding): { label: string; cls: string } | null {
+  switch (s) {
+    case 'pending':  return { label: 'PENDING', cls: styles.tagPending };
+    case 'approved': return { label: 'AWAITING PAYMENT', cls: styles.tagPending };
+    case 'active':   return { label: 'MEMBER', cls: styles.tagIn };
+    case 'grace':    return { label: 'RENEWAL DUE', cls: styles.tagWarn };
+    case 'lapsed':   return { label: 'LAPSED', cls: styles.tagMuted };
+    case 'declined': return { label: 'DECLINED', cls: styles.tagMuted };
+    default: return null;
+  }
 }
 /** Shown in the directory / membership PDF unless explicitly opted out. */
 function shownInDirectory(m: CheckinMember): boolean {
@@ -180,7 +192,7 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
   const [roster, setRoster] = React.useState<CheckinMember[]>(initialRoster);
 
   const [query, setQuery] = React.useState('');
-  const [dirFilter, setDirFilter] = React.useState<'all' | 'attended' | 'mscp' | 'noemail'>('all');
+  const [dirFilter, setDirFilter] = React.useState<'all' | 'members' | 'pending' | 'lapsed' | 'attended' | 'mscp' | 'noemail'>('all');
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [pendingNewId, setPendingNewId] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
@@ -277,6 +289,18 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
     }
   }
 
+  async function handleDues(fn: (id: string) => Promise<DuesResult>, memberId: string): Promise<void> {
+    try {
+      const res = await fn(memberId);
+      if (res.roster) setRoster(res.roster);
+      showToast(res.message);
+      setSyncMsg(res.ok ? null : { ok: false, text: res.message });
+    } catch (err) {
+      console.error('[membership] dues action failed', err);
+      showToast('That didn\'t go through — check the connection and try again.');
+    }
+  }
+
   function handleAddContact() {
     const id = 'new' + Math.random().toString(36).slice(2, 10);
     setRoster([...roster, blankMember(id)]);
@@ -306,7 +330,8 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
   }
 
   function handleDownloadPdf() {
-    const members = sortByName(roster).filter(m => isMember(m) && shownInDirectory(m));
+    // Export exactly what's on screen (search + filter), minus anyone hidden.
+    const members = dirList.filter(m => shownInDirectory(m));
     const generatedOn = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     const html = buildDirectoryHtml(members, generatedOn);
     // Print via a hidden iframe with srcdoc (popup-safe and no contentWindow
@@ -335,7 +360,11 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
   /* directory list */
   const dirList = sortByName(roster).filter(m => {
     if (query && !hay(m).includes(query)) return false;
+    const standing = duesStanding(m);
     switch (dirFilter) {
+      case 'members': return standing === 'active' || standing === 'grace';
+      case 'pending': return standing === 'pending' || standing === 'approved';
+      case 'lapsed': return standing === 'lapsed';
       case 'attended': return attendedCount(m) > 0;
       case 'mscp': return (m.mscp || '').toLowerCase() === 'certified';
       case 'noemail': return !(m.email || '').trim();
@@ -354,7 +383,9 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
 
   const mscpCount = roster.filter(m => (m.mscp || '').toLowerCase() === 'certified').length;
   const withEmail = roster.filter(m => (m.email || '').trim()).length;
-  const memberCount = roster.filter(m => isMember(m) && shownInDirectory(m)).length;
+  const memberCount = roster.filter(m => isMember(m)).length;
+  const pendingCount = roster.filter(m => { const s = duesStanding(m); return s === 'pending' || s === 'approved'; }).length;
+  const pdfCount = dirList.filter(m => shownInDirectory(m)).length;
 
   return (
     <div className={styles.wrap}>
@@ -380,9 +411,11 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
             </div>
 
             <div className={styles.stats}>
-              <div className={styles.stat}><div className={styles.statNum}>{roster.length}</div><div className={styles.statLabel}>Members &amp; guests</div></div>
-              <div className={cx(styles.stat, styles.statRsvp)}><div className={styles.statNum}>{mscpCount}</div><div className={styles.statLabel}>MSCP certified</div></div>
-              <div className={cx(styles.stat, styles.statIn)}><div className={styles.statNum}>{withEmail}</div><div className={styles.statLabel}>With email on file</div></div>
+              <div className={cx(styles.stat, styles.statIn)}><div className={styles.statNum}>{memberCount}</div><div className={styles.statLabel}>Paid members</div></div>
+              <div className={cx(styles.stat, pendingCount > 0 && styles.statRsvp)}><div className={styles.statNum}>{pendingCount}</div><div className={styles.statLabel}>Pending / awaiting payment</div></div>
+              <div className={styles.stat}><div className={styles.statNum}>{roster.length}</div><div className={styles.statLabel}>Everyone on file</div></div>
+              <div className={styles.stat}><div className={styles.statNum}>{mscpCount}</div><div className={styles.statLabel}>MSCP certified</div></div>
+              <div className={styles.stat}><div className={styles.statNum}>{withEmail}</div><div className={styles.statLabel}>With email on file</div></div>
             </div>
 
             <div className={styles.tools}>
@@ -399,13 +432,16 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
               >
                 ⧉ Copy {shownEmails.length} email{shownEmails.length === 1 ? '' : 's'}
               </button>
-              <button className={cx(styles.btn, styles.btnGhost)} onClick={handleDownloadPdf} title="Download the current member directory as a branded PDF">⤓ Download PDF ({memberCount})</button>
+              <button className={cx(styles.btn, styles.btnGhost)} onClick={handleDownloadPdf} title="Download everyone currently listed (respects search + filter, skips anyone hidden from the directory) as a branded PDF">⤓ Download PDF ({pdfCount})</button>
               <button className={cx(styles.btn, styles.btnBrand)} onClick={handleAddContact}>＋ New contact</button>
             </div>
 
             <div className={styles.filters}>
               {([
                 { k: 'all', label: 'All' },
+                { k: 'members', label: 'Paid members' },
+                { k: 'pending', label: `Pending${pendingCount ? ` (${pendingCount})` : ''}` },
+                { k: 'lapsed', label: 'Lapsed' },
                 { k: 'attended', label: 'Has attended' },
                 { k: 'mscp', label: 'MSCP certified' },
                 { k: 'noemail', label: 'Missing email' },
@@ -427,6 +463,7 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
                       <p className={styles.mname}>{fullName(m)}{m.cred && <span className={styles.mcred}>{m.cred}</span>}</p>
                       <p className={styles.mmeta}>{metaLine(m) || '—'}</p>
                       <div className={styles.mtags}>
+                        {(() => { const t = standingTag(duesStanding(m)); return t ? <span className={cx(styles.tag, t.cls)}>{t.label}</span> : null; })()}
                         {m.leadership && <span className={cx(styles.tag, styles.tagAccent)}>LEADERSHIP</span>}
                         {nAtt > 0 && <span className={cx(styles.tag, styles.tagIn)}>{nAtt} MEETING{nAtt > 1 ? 'S' : ''}</span>}
                         {(m.mscp || '').toLowerCase() === 'certified' && <span className={cx(styles.tag, styles.tagAccent)}>MSCP</span>}
@@ -453,6 +490,7 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
           onSaveDetails={handleSaveDetails}
           onDelete={handleDeleteContact}
           onToggleDirectory={handleToggleDirectory}
+          onDues={handleDues}
         />
       )}
 
@@ -463,7 +501,7 @@ export function MembershipClient({ initialMeetings, initialRoster }: { initialMe
 
 /* ------------------------------------------------------- profile drawer */
 
-function ProfileDrawer({ member, meetings, startEditing, onClose, onCopy, onPhoto, onToggleAttendance, onSaveDetails, onDelete, onToggleDirectory }: {
+function ProfileDrawer({ member, meetings, startEditing, onClose, onCopy, onPhoto, onToggleAttendance, onSaveDetails, onDelete, onToggleDirectory, onDues }: {
   member: CheckinMember;
   meetings: Meeting[];
   startEditing?: boolean;
@@ -474,7 +512,15 @@ function ProfileDrawer({ member, meetings, startEditing, onClose, onCopy, onPhot
   onSaveDetails: (memberId: string, patch: Partial<CheckinMember>) => void;
   onDelete: (memberId: string) => void;
   onToggleDirectory: (memberId: string) => void;
+  onDues: (fn: (id: string) => Promise<DuesResult>, memberId: string) => Promise<void>;
 }) {
+  const standing = duesStanding(member);
+  const [duesBusy, setDuesBusy] = React.useState(false);
+  async function dues(fn: (id: string) => Promise<DuesResult>, confirmMsg?: string) {
+    if (confirmMsg && !confirm(confirmMsg)) return;
+    setDuesBusy(true);
+    try { await onDues(fn, member.id); } finally { setDuesBusy(false); }
+  }
   const src = photoSrc(member.photo);
   const nAtt = attendedCount(member);
   const email = (member.email || '').trim();
@@ -637,12 +683,58 @@ function ProfileDrawer({ member, meetings, startEditing, onClose, onCopy, onPhot
             <>
           <button className={cx(styles.btn, styles.btnGhost)} style={{ marginBottom: 18 }} onClick={() => { setForm(member); setEditing(true); }}>✎ Edit contact &amp; details</button>
 
+          {/* dues / paid membership */}
+          <div className={styles.dsection}>
+            <p className={styles.dsectionLabel}>Membership dues</p>
+            <div className={styles.duesBox}>
+              <div className={styles.duesHead}>
+                {(() => { const t = standingTag(standing); return t ? <span className={cx(styles.tag, t.cls)}>{t.label}</span> : <span className={cx(styles.tag, styles.tagMuted)}>NO APPLICATION</span>; })()}
+                <span className={styles.duesStanding}>{standingLabel(standing)}</span>
+              </div>
+              <div className={styles.duesMeta}>
+                {standing === 'none' && 'Has not applied through the Join page. Use “Mark paid” if they paid by check or cash.'}
+                {standing === 'pending' && `Applied ${fmtDate(member.membership?.appliedAt)}. Approve to email the $75 payment link.`}
+                {standing === 'approved' && `Approved ${fmtDate(member.membership?.approvedAt)} · link sent ${fmtDate(member.membership?.checkoutSentAt)} · not paid yet.`}
+                {(standing === 'active' || standing === 'grace') && (() => {
+                  const d = daysUntilPaidThrough(member.membership);
+                  const through = fmtDate(member.membership?.paidThrough);
+                  if (member.membership?.manual) return `Paid by check/cash · through ${through}.`;
+                  if (d === null) return 'Paid.';
+                  if (d >= 0) return `Paid through ${through} · renews automatically.`;
+                  return `Renewal was due ${through} · ${10 + d} day${10 + d === 1 ? '' : 's'} of grace left.`;
+                })()}
+                {standing === 'lapsed' && `Lapsed${member.membership?.paidThrough ? ` — was paid through ${fmtDate(member.membership.paidThrough)}` : ''}. Resend the link to let them renew.`}
+                {standing === 'declined' && `Declined ${fmtDate(member.membership?.declinedAt)}. Approve to reverse.`}
+              </div>
+              <div className={styles.duesActions}>
+                {(standing === 'pending' || standing === 'declined') && (
+                  <button className={cx(styles.btn, styles.btnBrand)} disabled={duesBusy} onClick={() => dues(approveApplicant)}>✓ Approve &amp; send payment link</button>
+                )}
+                {(standing === 'approved' || standing === 'lapsed') && (
+                  <button className={cx(styles.btn, styles.btnBrand)} disabled={duesBusy} onClick={() => dues(resendPaymentLink)}>↻ {standing === 'lapsed' ? 'Send renewal link' : 'Resend payment link'}</button>
+                )}
+                {member.membership?.checkoutUrl && (standing === 'approved' || standing === 'lapsed') && (
+                  <button className={cx(styles.btn, styles.btnGhost)} onClick={() => onCopy(member.membership!.checkoutUrl!, 'Copied pay link')}>⧉ Copy pay link</button>
+                )}
+                {standing !== 'active' && standing !== 'grace' && (
+                  <button className={cx(styles.btn, styles.btnGhost)} disabled={duesBusy} onClick={() => dues(markPaidManually, `Mark ${fullName(member)} as paid (check/cash) for one year from today?`)}>Mark paid by check/cash</button>
+                )}
+                {standing === 'pending' && (
+                  <button className={styles.deleteLink} disabled={duesBusy} onClick={() => dues(declineApplicant, `Decline ${fullName(member)}? No email is sent.`)}>Decline</button>
+                )}
+                {(standing === 'active' || standing === 'grace') && (
+                  <button className={styles.deleteLink} disabled={duesBusy} onClick={() => dues(revokeMembership, `Mark ${fullName(member)} as lapsed? If they paid by card, also cancel the subscription in Stripe.`)}>Mark lapsed</button>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* directory membership */}
           <div className={styles.dsection}>
             <div className={styles.dirRow}>
               <div style={{ minWidth: 0 }}>
                 <p className={styles.dsectionLabel} style={{ margin: 0 }}>Show in directory</p>
-                <p className={styles.dirNote}>{isMember(member) ? 'Member — has attended an event' : 'Not a member yet (no events attended)'}</p>
+                <p className={styles.dirNote}>{isMember(member) ? 'Paid member — eligible for the directory' : 'Directory is for paid members; this toggle applies once dues are paid'}</p>
               </div>
               <button
                 type="button"

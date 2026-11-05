@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 import { useFormStatus } from "react-dom";
+import Link from "next/link";
 import { submitRsvp, type RsvpFormState } from "./actions";
 
 const initial: RsvpFormState = { status: "idle" };
@@ -36,6 +37,19 @@ export function RsvpForm({ defaultMeeting }: { defaultMeeting: string }) {
             ? "You should have a calendar invite in your inbox."
             : "Noted. Reading list and notes will still be shared with members afterwards."}
         </p>
+        {state.attending && !state.isMember && (
+          <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid var(--rule-strong)" }}>
+            <div className="eyebrow" style={{ marginBottom: 10 }}>One more thing</div>
+            <p style={{ margin: "0 0 16px", color: "var(--ink-2)", fontSize: 15 }}>
+              This meeting is <strong style={{ color: "var(--ink)" }}>$25 for non-members</strong>. Pay now and skip the line at the door, or become a member for $75 a year and every meeting is covered.
+            </p>
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <a href={state.walkInUrl} className="btn btn--accent">Pay $25 walk-in →</a>
+              <Link href="/join" className="btn btn--ghost">Join for $75/yr</Link>
+            </div>
+            <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--ink-soft)" }}>Or pay at the door — card or check.</p>
+          </div>
+        )}
       </div>
     );
   }

@@ -159,3 +159,13 @@
   .drawer { max-width: 100%; }
   .infoGrid { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---- dues / paid membership ---- */
+.tagPending { color: #8a5a00; background: #FFF1D6; }
+.tagWarn { color: #a3352a; background: #FDECEA; }
+.duesBox { background: #FAF8FE; border: 1px solid #E8DEF7; border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.duesHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.duesStanding { font-size: 14px; font-weight: 600; color: #1F1535; }
+.duesMeta { font-size: 13px; color: #7A6E96; line-height: 1.45; }
+.duesActions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.duesActions .deleteLink { margin-left: 0; }
