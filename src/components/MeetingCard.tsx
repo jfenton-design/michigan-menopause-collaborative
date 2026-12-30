@@ -14,6 +14,8 @@ export function MeetingCard({
   isPast?: boolean;
 }) {
   if (variant === "hero") {
+    // "Title: Subtitle" topics split so the title can run large.
+    const [topicTitle, topicSubtitle] = splitTopic(meeting.topic);
     return (
       <article
         className="meeting-hero"
@@ -28,55 +30,120 @@ export function MeetingCard({
       >
         <div>
           <div className="eyebrow" style={{ marginBottom: 14 }}>The next meeting</div>
-          <div
-            style={{
-              fontFamily: "var(--font-display)",
-              fontWeight: "var(--display-weight)",
-              fontSize: "clamp(40px, 5.4vw, 88px)",
-              lineHeight: 0.96,
-              letterSpacing: "var(--display-spacing)",
-              color: "var(--ink)",
-            }}
-          >
-            {meeting.month} <span style={{ color: "var(--accent)" }}>{meeting.day}</span>
-          </div>
-          <div
-            style={{
-              marginTop: 10,
-              fontFamily: "var(--font-display)",
-              fontSize: 22,
-              color: "var(--ink-2)",
-            }}
-          >
-            {meeting.weekday} · {meeting.time}
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 24 }}>
-            <span className="pill">{meeting.quarter}</span>
-            <span className="pill pill--ghost">In person</span>
-            <span className="pill pill--ghost">Members + invited guests</span>
-          </div>
-          {meeting.topic && (
-            <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 12 }}>
-              {meeting.speakerPhoto && (
-                <img
-                  src={`/api/img?url=${encodeURIComponent(meeting.speakerPhoto)}`}
-                  alt={meeting.topicPresenter ?? "Speaker"}
-                  style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", objectPosition: "center 15%", flexShrink: 0, border: "1px solid var(--rule)" }}
-                />
+          {meeting.topic ? (
+            <>
+              {/* Topic leads; the date is supporting detail */}
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--font-display)",
+                  fontWeight: "var(--display-weight)",
+                  fontSize: "clamp(34px, 4vw, 60px)",
+                  lineHeight: 1.02,
+                  letterSpacing: "var(--display-spacing)",
+                  color: "var(--ink)",
+                  textWrap: "balance",
+                }}
+              >
+                {topicTitle}
+              </h2>
+              {topicSubtitle && (
+                <p
+                  style={{
+                    margin: "14px 0 0",
+                    fontFamily: "var(--font-display)",
+                    fontSize: "clamp(19px, 1.9vw, 26px)",
+                    lineHeight: 1.25,
+                    letterSpacing: "-0.01em",
+                    color: "var(--ink-2)",
+                    maxWidth: "26ch",
+                    textWrap: "balance",
+                  }}
+                >
+                  {topicSubtitle}
+                </p>
               )}
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 500, color: "var(--ink)" }}>{meeting.topic}</div>
-                {meeting.topicPresenter && (
-                  <div style={{ fontSize: 13, color: "var(--ink-soft)", marginTop: 4 }}>
+              {meeting.topicPresenter && (
+                <div style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 12 }}>
+                  {meeting.speakerPhoto && (
+                    <img
+                      src={`/api/img?url=${encodeURIComponent(meeting.speakerPhoto)}`}
+                      alt={meeting.topicPresenter}
+                      style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", objectPosition: "center 15%", flexShrink: 0, border: "1px solid var(--rule)" }}
+                    />
+                  )}
+                  <div style={{ fontSize: 15, color: "var(--ink-soft)" }}>
                     {meeting.speakerUrl ? (
                       <a href={meeting.speakerUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)", textDecoration: "none" }}>
                         {meeting.topicPresenter}
                       </a>
                     ) : meeting.topicPresenter}
                   </div>
-                )}
+                </div>
+              )}
+              <div
+                style={{
+                  marginTop: 28,
+                  paddingTop: 20,
+                  borderTop: "1px solid var(--rule)",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 14,
+                  rowGap: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: "var(--display-weight)",
+                    fontSize: 24,
+                    letterSpacing: "-0.015em",
+                    color: "var(--ink)",
+                  }}
+                >
+                  {meeting.weekday}, {meeting.month}{" "}
+                  <span style={{ color: "var(--accent)" }}>{meeting.day}</span>
+                </span>
+                <span style={{ fontSize: 17, color: "var(--ink-2)" }}>{meeting.time}</span>
               </div>
-            </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
+                <span className="pill">{meeting.quarter}</span>
+                <span className="pill pill--ghost">In person</span>
+                <span className="pill pill--ghost">Members + invited guests</span>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* No topic announced yet: the date carries the card */}
+              <div
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontWeight: "var(--display-weight)",
+                  fontSize: "clamp(40px, 5.4vw, 88px)",
+                  lineHeight: 0.96,
+                  letterSpacing: "var(--display-spacing)",
+                  color: "var(--ink)",
+                }}
+              >
+                {meeting.month} <span style={{ color: "var(--accent)" }}>{meeting.day}</span>
+              </div>
+              <div
+                style={{
+                  marginTop: 10,
+                  fontFamily: "var(--font-display)",
+                  fontSize: 22,
+                  color: "var(--ink-2)",
+                }}
+              >
+                {meeting.weekday} · {meeting.time}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 24 }}>
+                <span className="pill">{meeting.quarter}</span>
+                <span className="pill pill--ghost">In person</span>
+                <span className="pill pill--ghost">Members + invited guests</span>
+              </div>
+            </>
           )}
         </div>
 
@@ -236,6 +303,14 @@ export function MeetingCard({
   );
 }
 
+/* --- Topic "Title: Subtitle" split --- */
+function splitTopic(topic?: string): [string, string | null] {
+  if (!topic) return ["", null];
+  const i = topic.indexOf(": ");
+  if (i < 0) return [topic, null];
+  return [topic.slice(0, i), topic.slice(i + 2)];
+}
+
 /* --- Article card --- */
 function ArticleCard({ meeting }: { meeting: Meeting }) {
   return (
@@ -305,15 +380,38 @@ function ArticleCard({ meeting }: { meeting: Meeting }) {
   );
 }
 
+/* --- "6:00–8:00 pm" → 24h start/end (falls back to 6:30–8:00 PM) --- */
+function parseTimeRange(time: string): { start: { h: number; m: number }; end: { h: number; m: number } } {
+  const fallback = { start: { h: 18, m: 30 }, end: { h: 20, m: 0 } };
+  const match = time.match(
+    /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[—–-]+\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i
+  );
+  if (!match) return fallback;
+  const sh = parseInt(match[1], 10);
+  const sm = match[2] ? parseInt(match[2], 10) : 0;
+  const eh = parseInt(match[4], 10);
+  const em = match[5] ? parseInt(match[5], 10) : 0;
+  if (sh < 1 || sh > 12 || eh < 1 || eh > 12 || sm > 59 || em > 59) return fallback;
+  // Meetings are evening events, so a range with no am/pm is read as PM.
+  const endMer = (match[6] ?? "pm").toLowerCase();
+  // "6:00–8:00 pm": the start inherits the end's am/pm, unless that would
+  // put it after the end ("11:00–1:00 pm" starts in the morning).
+  const startMer = match[3]
+    ? match[3].toLowerCase()
+    : (sh % 12) * 60 + sm <= (eh % 12) * 60 + em
+      ? endMer
+      : endMer === "pm" ? "am" : "pm";
+  const to24 = (h: number, mer: string) => (h % 12) + (mer === "pm" ? 12 : 0);
+  return { start: { h: to24(sh, startMer), m: sm }, end: { h: to24(eh, endMer), m: em } };
+}
+
 /* --- ICS data URL --- */
 function icsHref(m: Meeting): string {
   if (m.day === "—") return "#";
-  const monthIdx: Record<string, number> = {
-    Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
-    Jul: 6, July: 6, Aug: 7, Sep: 8, Sept: 8, Oct: 9, Nov: 10, Dec: 11,
-  };
-  const mi = monthIdx[m.month];
-  if (mi === undefined) return "#";
+  // Match on the first three letters so "Feb", "February", "Sept" all resolve.
+  const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const mi = months.indexOf(m.month.trim().slice(0, 3).toLowerCase());
+  if (mi < 0) return "#";
   const day = parseInt(m.day, 10);
   const year = parseInt(m.year, 10);
   if (Number.isNaN(day) || Number.isNaN(year)) return "#";
@@ -323,6 +421,8 @@ function icsHref(m: Meeting): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const fmtLocal = (yr: number, mo: number, d: number, hr: number, min: number) =>
     `${yr}${pad(mo + 1)}${pad(d)}T${pad(hr)}${pad(min)}00`;
+
+  const { start, end } = parseTimeRange(m.time);
 
   const dtstamp = (() => {
     const n = new Date();
@@ -356,8 +456,8 @@ function icsHref(m: Meeting): string {
     "BEGIN:VEVENT",
     `UID:${m.id}@michiganmenopause.com`,
     `DTSTAMP:${dtstamp}`,
-    `DTSTART;TZID=America/New_York:${fmtLocal(year, mi, day, 18, 30)}`,
-    `DTEND;TZID=America/New_York:${fmtLocal(year, mi, day, 20, 0)}`,
+    `DTSTART;TZID=America/New_York:${fmtLocal(year, mi, day, start.h, start.m)}`,
+    `DTEND;TZID=America/New_York:${fmtLocal(year, mi, day, end.h, end.m)}`,
     `SUMMARY:MMC ${m.quarter} Meeting`,
     `LOCATION:${m.location.replace(/\n/g, ", ")}`,
     `DESCRIPTION:Michigan Menopause Collaborative — ${m.quarter}`,
