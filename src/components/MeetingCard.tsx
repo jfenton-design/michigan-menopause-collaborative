@@ -14,6 +14,8 @@ export function MeetingCard({
   isPast?: boolean;
 }) {
   if (variant === "hero") {
+    // "Title: Subtitle" topics split so the title can run large.
+    const [topicTitle, topicSubtitle] = splitTopic(meeting.topic);
     return (
       <article
         className="meeting-hero"
@@ -28,55 +30,120 @@ export function MeetingCard({
       >
         <div>
           <div className="eyebrow" style={{ marginBottom: 14 }}>The next meeting</div>
-          <div
-            style={{
-              fontFamily: "var(--font-display)",
-              fontWeight: "var(--display-weight)",
-              fontSize: "clamp(40px, 5.4vw, 88px)",
-              lineHeight: 0.96,
-              letterSpacing: "var(--display-spacing)",
-              color: "var(--ink)",
-            }}
-          >
-            {meeting.month} <span style={{ color: "var(--accent)" }}>{meeting.day}</span>
-          </div>
-          <div
-            style={{
-              marginTop: 10,
-              fontFamily: "var(--font-display)",
-              fontSize: 22,
-              color: "var(--ink-2)",
-            }}
-          >
-            {meeting.weekday} · {meeting.time}
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 24 }}>
-            <span className="pill">{meeting.quarter}</span>
-            <span className="pill pill--ghost">In person</span>
-            <span className="pill pill--ghost">Members + invited guests</span>
-          </div>
-          {meeting.topic && (
-            <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 12 }}>
-              {meeting.speakerPhoto && (
-                <img
-                  src={`/api/img?url=${encodeURIComponent(meeting.speakerPhoto)}`}
-                  alt={meeting.topicPresenter ?? "Speaker"}
-                  style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", objectPosition: "center 15%", flexShrink: 0, border: "1px solid var(--rule)" }}
-                />
+          {meeting.topic ? (
+            <>
+              {/* Topic leads; the date is supporting detail */}
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--font-display)",
+                  fontWeight: "var(--display-weight)",
+                  fontSize: "clamp(34px, 4vw, 60px)",
+                  lineHeight: 1.02,
+                  letterSpacing: "var(--display-spacing)",
+                  color: "var(--ink)",
+                  textWrap: "balance",
+                }}
+              >
+                {topicTitle}
+              </h2>
+              {topicSubtitle && (
+                <p
+                  style={{
+                    margin: "14px 0 0",
+                    fontFamily: "var(--font-display)",
+                    fontSize: "clamp(19px, 1.9vw, 26px)",
+                    lineHeight: 1.25,
+                    letterSpacing: "-0.01em",
+                    color: "var(--ink-2)",
+                    maxWidth: "26ch",
+                    textWrap: "balance",
+                  }}
+                >
+                  {topicSubtitle}
+                </p>
               )}
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 500, color: "var(--ink)" }}>{meeting.topic}</div>
-                {meeting.topicPresenter && (
-                  <div style={{ fontSize: 13, color: "var(--ink-soft)", marginTop: 4 }}>
+              {meeting.topicPresenter && (
+                <div style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 12 }}>
+                  {meeting.speakerPhoto && (
+                    <img
+                      src={`/api/img?url=${encodeURIComponent(meeting.speakerPhoto)}`}
+                      alt={meeting.topicPresenter}
+                      style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover", objectPosition: "center 15%", flexShrink: 0, border: "1px solid var(--rule)" }}
+                    />
+                  )}
+                  <div style={{ fontSize: 15, color: "var(--ink-soft)" }}>
                     {meeting.speakerUrl ? (
                       <a href={meeting.speakerUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)", textDecoration: "none" }}>
                         {meeting.topicPresenter}
                       </a>
                     ) : meeting.topicPresenter}
                   </div>
-                )}
+                </div>
+              )}
+              <div
+                style={{
+                  marginTop: 28,
+                  paddingTop: 20,
+                  borderTop: "1px solid var(--rule)",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 14,
+                  rowGap: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: "var(--display-weight)",
+                    fontSize: 24,
+                    letterSpacing: "-0.015em",
+                    color: "var(--ink)",
+                  }}
+                >
+                  {meeting.weekday}, {meeting.month}{" "}
+                  <span style={{ color: "var(--accent)" }}>{meeting.day}</span>
+                </span>
+                <span style={{ fontSize: 17, color: "var(--ink-2)" }}>{meeting.time}</span>
               </div>
-            </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
+                <span className="pill">{meeting.quarter}</span>
+                <span className="pill pill--ghost">In person</span>
+                <span className="pill pill--ghost">Members + invited guests</span>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* No topic announced yet: the date carries the card */}
+              <div
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontWeight: "var(--display-weight)",
+                  fontSize: "clamp(40px, 5.4vw, 88px)",
+                  lineHeight: 0.96,
+                  letterSpacing: "var(--display-spacing)",
+                  color: "var(--ink)",
+                }}
+              >
+                {meeting.month} <span style={{ color: "var(--accent)" }}>{meeting.day}</span>
+              </div>
+              <div
+                style={{
+                  marginTop: 10,
+                  fontFamily: "var(--font-display)",
+                  fontSize: 22,
+                  color: "var(--ink-2)",
+                }}
+              >
+                {meeting.weekday} · {meeting.time}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 24 }}>
+                <span className="pill">{meeting.quarter}</span>
+                <span className="pill pill--ghost">In person</span>
+                <span className="pill pill--ghost">Members + invited guests</span>
+              </div>
+            </>
           )}
         </div>
 
@@ -234,6 +301,14 @@ export function MeetingCard({
       <div style={{ fontSize: 14, color: "var(--ink-soft)" }}>{meeting.locationShort}</div>
     </article>
   );
+}
+
+/* --- Topic "Title: Subtitle" split --- */
+function splitTopic(topic?: string): [string, string | null] {
+  if (!topic) return ["", null];
+  const i = topic.indexOf(": ");
+  if (i < 0) return [topic, null];
+  return [topic.slice(0, i), topic.slice(i + 2)];
 }
 
 /* --- Article card --- */
